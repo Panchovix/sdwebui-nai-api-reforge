@@ -119,60 +119,42 @@ def get_headers(key):
 TERMINAL_ERRORS = [400,401,403,404,-1]
 TERMINAL_ERROR_MESSAGES = ["Error decoding request:","Error verifying request:","doesn't exist"]
 
-#TODO: Move to js file
-vibe_processing_js ="""
-async function (source){
-    var img = new Image;
-    img.src = source;
-    await img.decode();
+def to_pil(image):
+    """Accept a PIL image, a data URL or plain base64 (API clients send strings)."""
+    if image is None or isinstance(image, Image.Image): return image
+    if isinstance(image, str):
+        image = image.strip()
+        if not image: return None
+        if image.startswith('data:'): image = image.split(',',1)[-1]
+        return Image.open(BytesIO(base64.b64decode(image)))
+    return None
 
-	var size = 448;
-	var canvas = document.createElement("canvas");
-	canvas.width = size;
-	canvas.height = size;
+def b64_from_text(txt):
+    if not isinstance(txt, str) or not txt.strip(): return None
+    txt = txt.strip()
+    if txt.startswith('data:'): txt = txt.split(',',1)[-1].strip()
+    return txt or None
 
-	var ctx = canvas.getContext("2d");
-	ctx.fillRect(0,0,canvas.width, canvas.height);
-    
-	width = img.width > img.height ? size : img.width * (size / img.height) ;
-	height = img.height > img.width ? size : img.height * (size / img.width) ;
-	ctx.drawImage(img, (size - width) / 2, (size - height) / 2, width, height) ;
+def pad_to_canvas(image, width, height):
+    """Fit the image inside width x height over black, like the NovelAI site does in the browser."""
+    image = image.convert('RGBA')
+    ratio = image.width / image.height
+    if ratio > width / height: w, h = width, max(1, round(width / ratio))
+    else: w, h = max(1, round(height * ratio)), height
+    image = image.resize((w, h), Image.Resampling.BILINEAR)
+    canvas = Image.new('RGB', (width, height), 'black')
+    canvas.paste(image, ((width - w) // 2, (height - h) // 2), image)
+    return canvas
 
-	return canvas.toDataURL("image/png");
-}
-"""
+def reference_canvas_size(width, height):
+    ratio = width / height
+    return min([(1024,1536),(1536,1024),(1472,1472)], key=lambda s: abs(s[0] / s[1] - ratio))
 
-cr_processing_js ="""
-async function (source){
-    if (!source) return "";
-    var img = new Image;
-    img.src = source;
-    await img.decode();
-    let cvs = document.createElement("canvas");
-    cvs.width = 1024;
-    cvs.height = 1536;    
-    
-    let ratio = img.width / img.height;
-    
-    if(Math.abs(1536 / 1024 - ratio) < Math.abs(cvs.width / cvs.height - ratio)) {    
-        cvs.width = 1536;
-        cvs.height = 1024;    
-    }
-    if(Math.abs(1 - ratio) < Math.abs(cvs.width / cvs.height - ratio)) {    
-        cvs.width = 1472;
-        cvs.height = 1472;    
-    }
-    
-    let width = ratio > cvs.width / cvs.height ? cvs.width : Math.round(cvs.height * ratio);
-    let height = ratio > cvs.width / cvs.height ? Math.round(cvs.width / ratio) : cvs.height;
-    
-    let ctx = cvs.getContext("2d");
-    ctx.fillStyle = "black";
-    ctx.fillRect(0, 0, cvs.width, cvs.height);
-    ctx.drawImage(img, (cvs.width - width) / 2, (cvs.height - height) / 2, width, height);
-	return cvs.toDataURL("image/png").split(",")[1];
-}
-"""
+def prepare_vibe_image(image):
+    return B64Image(pad_to_canvas(image, 448, 448))
+
+def prepare_reference_image(image):
+    return B64Image(pad_to_canvas(image, *reference_canvas_size(image.width, image.height)))
 
 def get_timeout(timeout, width, height, steps):
 

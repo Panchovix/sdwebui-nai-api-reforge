@@ -176,9 +176,8 @@ class NAIGENScriptBase(scripts.Script):
                         reference_information_extracted=gr.Slider(minimum=0.0, maximum=1.0, step=0.01, label=f'Info Extracted {idx}', value=1.0,min_width=64)
                         reference_strength=gr.Slider(minimum=-1.0, maximum=1.0, step=0.01, label=f'Reference Strength {idx}', value=0.6,min_width=64)
 
+                # API clients may send an already preprocessed image here, the UI leaves it empty
                 reference_image_text=gr.Textbox(label=f"Reference Image Text Data {idx}", visible = False, value = "")
-
-                reference_image.change( fn=None, _js= nai_api.vibe_processing_js, inputs=[reference_image], show_progress=False,outputs = [reference_image_text])
             
                 return reference_image,reference_information_extracted,reference_strength,reference_image_text
 
@@ -210,8 +209,6 @@ class NAIGENScriptBase(scripts.Script):
                         director_reference_fidelity=gr.Slider(minimum=0.0, maximum=1.0, step=0.01, label=f'Fidelity {idx}', value=1.0,min_width=64)
 
                 director_reference_image_text=gr.Textbox(label=f"Reference Image Text Data {idx}", visible = False, value = "")
-
-                director_reference_image.change( fn=None, _js= nai_api.cr_processing_js, inputs=[director_reference_image], show_progress=False,outputs = [director_reference_image_text])
             
                 return director_reference_image,director_reference_fidelity,director_reference_strength,director_reference_image_text,director_reference_caption
 
@@ -237,7 +234,6 @@ class NAIGENScriptBase(scripts.Script):
                         cref_style = gr.Checkbox(value=True, elem_id=f"cref_style_{elempfx}", label="Style Aware")    
                         cref_fidel = gr.Slider(minimum=0.0, maximum=1.0, value=1.0, elem_id=f"cref_fidel_{elempfx}", label="Fidelity")    
                 cref_image=gr.Textbox(label=f"Character Reference Image Text Data", visible = False, value = "")
-                cref_image_file.change( fn=None, _js= nai_api.cr_processing_js, inputs=[cref_image_file], show_progress=False,outputs = [cref_image])
                 
 
                 
@@ -1455,14 +1451,14 @@ class NAIGENScriptBase(scripts.Script):
             
             for i in range(1,1+self.ref_count): 
                 
-                image = args[-(self.vibe_field_count+self.vibe_field_count_v4+0 * self.ref_count + i)]
+                image = nai_api.to_pil(args[-(self.vibe_field_count+self.vibe_field_count_v4+0 * self.ref_count + i)])
                 fid = args[-(self.vibe_field_count+self.vibe_field_count_v4+1 * self.ref_count + i)]
                 vstr = args[-(self.vibe_field_count+self.vibe_field_count_v4+2 * self.ref_count + i)]
                 txt = args[-(self.vibe_field_count+self.vibe_field_count_v4+3 * self.ref_count + i)]
                 cap = args[-(self.vibe_field_count+self.vibe_field_count_v4+4 * self.ref_count + i)]
                           
                 
-                if image is None or not txt or not cap:
+                if image is None or not cap:
                     continue
                     
                 self.use_v4_vibe = False
@@ -1472,7 +1468,7 @@ class NAIGENScriptBase(scripts.Script):
                 self.reference_strengths.append(vstr)
                 
                 if self.isV5: self.reference_images.append(image)
-                else: self.reference_images.append(txt)
+                else: self.reference_images.append(nai_api.b64_from_text(txt) or nai_api.prepare_reference_image(image))
             
                 p.extra_generation_params[f'{PREFIX} Reference Strength {i}'] = self.reference_strengths[-1]
                 p.extra_generation_params[f'{PREFIX} Reference Fidelity {i}'] = self.reference_fidelity[-1]
@@ -1560,7 +1556,7 @@ class NAIGENScriptBase(scripts.Script):
         if not self.use_v4_vibe and not self.reference_images or not self.isV4 and not self.reference_image:
             self.use_v4_vibe = False
             for i in range(1,1+self.vibe_count):
-                image = args[-(0 * self.vibe_count + i)]
+                image = nai_api.to_pil(args[-(0 * self.vibe_count + i)])
                 vie = getattr(p, f'{PREFIX}_VibeExtract_{i}', args[-(1 * self.vibe_count + i)])
                 vstr = getattr(p, f'{PREFIX}_VibeStrength_{i}', args[-(2 * self.vibe_count + i)])            
                 self.reference_information_extracted.append(vie)
@@ -1571,11 +1567,7 @@ class NAIGENScriptBase(scripts.Script):
                 self.reference_image.append(image)
                 if image is not None:
                     if shared.opts.data.get('nai_api_vibe_pre', 'NAI') == 'NAI':
-                        txt = args[-(3 * self.vibe_count + i)]
-                        txt = txt.split(',',1) if isinstance(txt, str) else None 
-                        if txt is not None and "image/png" in txt[0] and len(txt)>1:
-                            self.reference_image[-1] = txt[1].strip()
-                        else: print(f'Missing/Unknown Reference Image Data URL, sending Raw Image.')                
+                        self.reference_image[-1] = nai_api.b64_from_text(args[-(3 * self.vibe_count + i)]) or nai_api.prepare_vibe_image(image)
                     elif shared.opts.data.get('nai_api_vibe_pre', 'NAI') == 'Scale' and max(image.width,image.height)>448:
                         size = 448
                         width = size if image.width>=image.height else size * image.width // image.height
