@@ -248,7 +248,7 @@ class NAIGENScriptBase(scripts.Script):
             
             with gr.Accordion(label='Director Tools', elem_id = f"nai_aug_{elempfx}", open=False , visible = is_img2img):                   
                 with gr.Row(variant="compact", elem_id = f"nai_aug1_{elempfx}"):
-                    augment_mode = gr.Dropdown(label="Augment Mode ",value="None",choices=["None",'recolorize',*nai_api.augment_modes])
+                    augment_mode = gr.Dropdown(label="Augment Mode ",value="None",choices=["None",'recolorize',*nai_api.augment_modes,nai_api.UPSCALE_MODE])
                     defry=gr.Slider(minimum=0, maximum=5, step=1, label='Defry', value=0,min_width=64,visible=False)
                     emotion = gr.Dropdown(label="Emotion ",value=nai_api.augment_emotions[0],choices=[*nai_api.augment_emotions, "Prompt"],visible=False)
                 with gr.Accordion(label='Levels',elem_id = f"nai_aug2_{elempfx}",visible = False, open=False) as levrow:
@@ -260,11 +260,11 @@ class NAIGENScriptBase(scripts.Script):
                         reclrLvlLoOut=gr.Slider(minimum=0, maximum=255, step=1, label='Out:Black', value=0,min_width=64)
                         reclrLvlHiOut=gr.Slider(minimum=0, maximum=255, step=1, label='Out:White', value=255,min_width=64)
                         reclrLvlAlpha=gr.Slider(minimum=0, maximum=1, step=0.01, label='Alpha', value=1.0,min_width=64)
-                bgwarn = gr.HTML(value=f'<p>Disable Opus Free Gen Limit to use bg-removal. Background removal always has a cost.</p>',visible=False)
+                bgwarn = gr.HTML(value=f'<p>Disable Opus Free Gen Limit to use bg-removal or upscale (4x, ignores size and mask). Both can cost Anlas.</p>',visible=False)
                 augwarn = gr.HTML(value=f'<p>Prompt must not exceed 75 tokens or else generation will fail with a 500 Error.</p>',visible=False)
             def augchange(m,cl):
                 isdfp = m in ['emotion','colorize','recolorize']
-                return [ gr.update(visible = isdfp), gr.update(visible = m == 'emotion'), gr.update(visible = isdfp) , gr.update(visible = m =='recolorize'), gr.update(visible = cl and m == 'bg-removal') ]
+                return [ gr.update(visible = isdfp), gr.update(visible = m == 'emotion'), gr.update(visible = isdfp) , gr.update(visible = m =='recolorize'), gr.update(visible = cl and m in ['bg-removal', nai_api.UPSCALE_MODE]) ]
 
             with gr.Accordion(label='Local Second Pass Overrides: Ignored if 0', open=False , visible = is_img2img):
                 with gr.Row():
@@ -1243,7 +1243,12 @@ class NAIGENScriptBase(scripts.Script):
         self.inpaint_mode = inpaint_mode
         
         self.augment_mode =  getattr(p,f'{PREFIX}_'+ 'augment_mode',augment_mode)
-        if self.isimg2img and self.augment_mode and (self.augment_mode in nai_api.augment_modes or self.augment_mode == 'recolorize') :
+        if self.isimg2img and self.augment_mode == nai_api.UPSCALE_MODE:
+            if cost_limiter:
+                self.fail(p, "Cost Limiter: NAI upscale can cost Anlas, disable Force Opus Free Gen Limits to use it")
+                return
+            self.incurs_cost = True
+        elif self.isimg2img and self.augment_mode and (self.augment_mode in nai_api.augment_modes or self.augment_mode == 'recolorize') :
             if self.augment_mode == 'bg-removal':
                 if cost_limiter:
                     self.comment(p,f"Cost Limiter: Background Removal is never free, switching to Declutter")
@@ -1329,14 +1334,15 @@ class NAIGENScriptBase(scripts.Script):
 
         if do_local_img2img== 1 or do_local_img2img == 2: self.restore_local(p)
         
-        if isimg2img and do_local_img2img == 0 and p.denoising_strength == 0:
+        upscale = self.augment_mode == nai_api.UPSCALE_MODE
+        if isimg2img and do_local_img2img == 0 and p.denoising_strength == 0 and not upscale:
             for i in range(len(p.init_images)):
                 self.images.append(p.init_images[i])
                 self.texts.append(self.infotext(p,i))
             p.nai_processed = Processed(p, self.images, p.seed, self.texts[0], subseed=p.all_subseeds[0], infotexts = self.texts) 
             return
         
-        mask = None if not isimg2img or self.inpaint_mode == 2 else self.mask
+        mask = None if not isimg2img or self.inpaint_mode == 2 or upscale else self.mask
         DEBUG_LOG("nai_preprocess")
         crop = None
         init_images=[]
@@ -1419,7 +1425,7 @@ class NAIGENScriptBase(scripts.Script):
                     self.save_init_img(image)
                 image = images.flatten(image, shared.opts.img2img_background_color)
                 
-                if not crop and (image.width != p.width or image.height != p.height):
+                if not crop and not upscale and (image.width != p.width or image.height != p.height):
                     image = images.resize_image(p.resize_mode if p.resize_mode < 3 else 0, image, p.width, p.height)
                 
                 if crop: image = images.resize_image(2, image.crop(crop), p.width, p.height)
@@ -1774,6 +1780,8 @@ class NAIGENScriptBase(scripts.Script):
                 chars = []
                 text_tag = None
             
+            if self.augment_mode == nai_api.UPSCALE_MODE:
+                return nai_api.UpscaleParams(image, model)
             if self.augment_mode:
                 return nai_api.AugmentParams('colorize' if self.augment_mode == 'recolorize' else self.augment_mode,image,p.width,p.height,prompt,defry,emotion,seed)
                 
@@ -1888,7 +1896,7 @@ class NAIGENScriptBase(scripts.Script):
                     shared.state.current_image_sampling_step = step
             result = nai_api.STREAM(key, parameters, preview ,timeout = nai_api.get_timeout(shared.opts.nai_api_timeout,p.width,p.height,p.steps), attempts = shared.opts.nai_api_retry , wait_on_429 = shared.opts.nai_api_wait_on_429 , wait_on_429_time = shared.opts.nai_api_wait_on_429_time)            
         else:
-            result = nai_api.POST(key, parameters,timeout = nai_api.get_timeout(shared.opts.nai_api_timeout,p.width,p.height,p.steps), attempts = 1 if self.augment_mode else shared.opts.nai_api_retry , wait_on_429 = shared.opts.nai_api_wait_on_429 , wait_on_429_time = shared.opts.nai_api_wait_on_429_time, url = nai_api.NAI_AUGMENT_URL if self.augment_mode else nai_api.NAI_IMAGE_URL)
+            result = nai_api.POST(key, parameters,timeout = nai_api.get_timeout(shared.opts.nai_api_timeout,p.width,p.height,p.steps), attempts = 1 if self.augment_mode else shared.opts.nai_api_retry , wait_on_429 = shared.opts.nai_api_wait_on_429 , wait_on_429_time = shared.opts.nai_api_wait_on_429_time, url = nai_api.NAI_UPSCALE_URL if self.augment_mode == nai_api.UPSCALE_MODE else nai_api.NAI_AUGMENT_URL if self.augment_mode else nai_api.NAI_IMAGE_URL)
                 
         if self.request_complete(p,i,result): 
             self.images.append(None)

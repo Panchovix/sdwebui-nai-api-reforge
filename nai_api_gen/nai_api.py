@@ -38,6 +38,8 @@ NAIv5m = "nai-diffusion-5-full-medium"
 NAI_IMAGE_URL = 'https://image.novelai.net/ai/generate-image'
 NAI_AUGMENT_URL = 'https://image.novelai.net/ai/augment-image'
 NAI_STREAM_URL = 'https://image.novelai.net/ai/generate-image-stream'
+NAI_UPSCALE_URL = 'https://image.novelai.net/ai/upscale'
+UPSCALE_MODE = 'upscale'
 
 nai_models = [NAIv5,NAIv5m,NAIv5cp,NAIv45,NAIv4f,NAIv45cp,NAIv4cp,NAIv3,NAIv3f]
 
@@ -755,6 +757,10 @@ def AugmentParams(mode, image, width, height, prompt, defry, emotion, seed=-1):
     if seed != -1: payload['seed'] = int(seed)    
     
     return payload
+
+def UpscaleParams(image, model):
+    if isinstance(image, Image.Image): image = B64Image(image)
+    return {'image': image, 'model': model}
 
 def NAIGenParams(prompt, neg, seed, width, height, scale, sampler, steps, noise_schedule, dynamic_thresholding= False, sm= False, sm_dyn= False, cfg_rescale=0,uncond_scale =1,model =NAIv3 ,image = None, noise=None, strength=None ,extra_noise_seed=None, mask = None,qualityToggle=False,ucPreset = 2,overlay = False,legacy_v3_extend = False,reference_image = None, reference_information_extracted = None , reference_strength = None,n_samples = 1,variety = False,skip_cfg_above_sigma = None,deliberate_euler_ancestral_bug=None,prefer_brownian=None, characterPrompts = None, text_tag = None, legacy_uc = False,normalize_reference_strength_multiple = False, color_correct = True, director_reference_images = None, director_reference_descriptions = None, director_reference_secondary_strength_values = 1.0, director_reference_strength_values = 1.0, director_reference_information_extracted = None):
 
