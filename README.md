@@ -6,6 +6,16 @@
 
 Install using "Extensions > Install from URL" using the repo's URL.
 
+### reForge fork
+
+This fork targets reForge on Gradio 4. On Gradio 3 it falls back to the original component arguments, and it no longer imports a module that Forge Neo removed. Changes over upstream:
+
+- Reference images (Precise Reference and V3 Vibe) are prepared in Python, so they work on Gradio 4 and through the HTTP API (`/sdapi/v1/*`, images as base64).
+- API key: read from the `NAI_API_KEY` environment variable, then from a key file (`NAI_API_KEY_FILE`, default `~/.config/reforge/novelai.key`), then from Settings. A key typed in Settings is kept in memory for the session only: it is never written to `config.json` nor returned by `/sdapi/v1/options`.
+- V5: "transparent background" in the prompt asks NovelAI for a real alpha channel, and the stealth info keeps it. Vibe Transfer is hidden on V5 models, NovelAI only offers Precise Reference there.
+- NovelAI upscale as a Director Tools mode in img2img (can cost Anlas, needs the Opus free limit disabled).
+- Fixes for errors with DDIM, Two Pass, alternate masking and Recolorize, and no Gradio 3 deprecation warnings at startup.
+
 - Supports Text2Image, Image2Image, and Inpainting using NovelAI's API
 - Supports an A1111 style img2img inpainting mode with an adjustable Denoise Strength.
 - Supports a number of A1111 scripts/extensions, such as XYZ Grid generation, Wildcards, Adetailer, SD Upscale
