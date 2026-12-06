@@ -33,6 +33,7 @@ import numpy as np
 import cv2
 
 from nai_api_gen.nai_api_settings import DEBUG_LOG,get_recommended_schedule
+from nai_api_gen import nai_api_settings
 
 PREFIX = 'NAI'
 do_local_img2img_modes = ["One Pass: NAI Img2Img/Inpaint", "Two Pass: NAI Txt2Img > Local Img2Img (Ignore Source Image)","Two Pass: NAI Img2Img/Inpaint > Local Img2Img"]
@@ -415,7 +416,7 @@ class NAIGENScriptBase(scripts.Script):
         return shared.opts.data.get('nai_api_skip_checks', False)
                 
     def get_api_key(self):
-        return shared.opts.data.get('nai_api_key', None)
+        return nai_api_settings.get_api_key()
     
     def connect_api(self):
         s,m = self.subscription_status_message()
@@ -433,7 +434,7 @@ class NAIGENScriptBase(scripts.Script):
         key = self.get_api_key()
         status, opus, points, usage = nai_api.subscription_status(key)
         DEBUG_LOG(f'Subscription Status: {status} {opus} {points} {usage}')
-        if status == -1: return False,"[ERROR] Missing API Key, enter in Settings > NAI API Generator"
+        if status == -1: return False,"[ERROR] Missing API Key: set NAI_API_KEY, ~/.config/reforge/novelai.key or Settings > NAI API Generator"
         elif status == 401: return False,"Invalid API Key"
         elif status == 408: return False,"Request Timed out, try again."
         elif status != 200: return False,f"[API ERROR] Error Code: {status}"
@@ -1216,6 +1217,10 @@ class NAIGENScriptBase(scripts.Script):
         if self.disabled: return        
         DEBUG_LOG(f'nai_configuration')
         
+        if not self.get_api_key():
+            self.fail(p, "NAI API: no API key. Set NAI_API_KEY, ~/.config/reforge/novelai.key or Settings > NAI API Generator")
+            return
+
         self.model = getattr(p,f'{PREFIX}_'+ 'model',model)
         
         self.isV5 = 'diffusion-5' in self.model

@@ -1,8 +1,36 @@
+import os
 from modules import scripts, script_callbacks,shared
 import gradio as gr
 from nai_api_gen import nai_api
 
+KEY_FILE = os.path.join(os.path.expanduser('~'), '.config', 'reforge', 'novelai.key')
+session_key = ''
+
+def get_api_key():
+    """NAI_API_KEY, then the key file (NAI_API_KEY_FILE or ~/.config/reforge/novelai.key), then the key entered in Settings for this session."""
+    key = os.environ.get('NAI_API_KEY', '').strip()
+    if key: return key
+    try:
+        with open(os.environ.get('NAI_API_KEY_FILE') or KEY_FILE, encoding='utf-8') as file:
+            key = file.read().strip()
+        if key: return key
+    except OSError:
+        pass
+    take_key_from_settings()
+    return session_key
+
+def take_key_from_settings():
+    """Keep a key entered in Settings in memory only, so it is never written to config.json nor served by /sdapi/v1/options."""
+    global session_key
+    key = shared.opts.data.get('nai_api_key', '')
+    if not key: return
+    session_key = key.strip()
+    shared.opts.data['nai_api_key'] = ''
+
 def script_setup():
+    if shared.opts.data.get('nai_api_key', ''):
+        take_key_from_settings()
+        print("NAI API: the API key stored in config.json is kept in memory for this session and will not be saved again. Use NAI_API_KEY or ~/.config/reforge/novelai.key to keep it.")
     script_callbacks.on_ui_settings(on_ui_settings)
 
 def on_ui_settings():
@@ -11,7 +39,7 @@ def on_ui_settings():
         if not n in shared.opts.data_labels:
             shared.opts.add_option(n,o)
             
-    addopt('nai_api_key', shared.OptionInfo('', "NAI API Key - See https://docs.sillytavern.app/usage/api-connections/novelai/ ", gr.Textbox, section=section))
+    addopt('nai_api_key', shared.OptionInfo('', "NAI API Key for this session only, never saved. NAI_API_KEY or ~/.config/reforge/novelai.key take precedence and persist. See https://docs.sillytavern.app/usage/api-connections/novelai/ ", gr.Textbox, {"type": "password"}, onchange=take_key_from_settings, section=section))
     
     addopt('nai_api_skip_checks', shared.OptionInfo(False, "Skip NAI account/subscription/Anlas checks.",gr.Checkbox, section=section))
     
