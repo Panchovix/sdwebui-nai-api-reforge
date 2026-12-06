@@ -954,7 +954,9 @@ def NAIGenParams(prompt, neg, seed, width, height, scale, sampler, steps, noise_
     params['add_original_image'] = bool(overlay)
     params['dynamic_thresholding'] = bool(dynamic_thresholding)
     
-    if isV5 and 'transparent background' in prompt.lower(): params['tag_hint_transparent_background'] = True
+    if isV5 and 'transparent background' in prompt.lower():
+        params['tag_hint_transparent_background'] = True
+        params['straight_alpha'] = True
 
     payload.update(input=prompt, action=action, model=model)    
     params.update(sampler=sampler, n_samples=n_samples, seed=seed, width=width, height=height, steps=steps, ucPreset=ucPreset, qualityToggle=qualityToggle)    
