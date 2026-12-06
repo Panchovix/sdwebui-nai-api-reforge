@@ -276,7 +276,7 @@ def process_nai_geninfo(items):
 
 def add_data_nai(image,text, mode='alpha', compressed=True):    
     binary_data = prepare_data(text, mode, compressed)
-    if mode == 'alpha':
+    if mode == 'alpha' and image.mode != 'RGBA':
         image.putalpha(255)
     width, height = image.size
     pixels = image.load()
