@@ -1,4 +1,4 @@
-from modules import script_callbacks, shared, generation_parameters_copypaste
+from modules import script_callbacks, shared
 from modules.script_callbacks import ImageSaveParams
 from modules import images,errors
 from PIL import Image
