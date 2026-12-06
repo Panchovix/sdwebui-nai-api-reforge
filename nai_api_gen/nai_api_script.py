@@ -1794,7 +1794,7 @@ class NAIGENScriptBase(scripts.Script):
         shared.state.current_image_sampling_step = 0
         shared.state.sampling_steps = p.steps
 
-        while len(self.images) < p.n_iter * p.batch_size and not shared.state.interrupted:
+        while len(self.images) < p.n_iter * p.batch_size and not shared.state.interrupted and not self.failed:
             DEBUG_LOG("Loading Images: ",len(self.images) // p.batch_size,p.n_iter, p.batch_size)
             count = len(self.images)
             self.load_image_batch(p,getparams)            
@@ -1873,7 +1873,10 @@ class NAIGENScriptBase(scripts.Script):
                     gentime = max(gentime, nai_api.tryfloat(result.files[0].info.get('Generation time',0),0))
             else:
                 err = f'Request {idx + i + 1}/{p.n_iter*p.batch_size}: {result.message}'                
-                self.comment(p,err)
+                if result.status_code in nai_api.FAILING_ERRORS:
+                    self.fail(p, f'NAI API: NovelAI server error. {err}')
+                else:
+                    self.comment(p,err)
                 if result.status_code < 0: errors.display(result, "NAI Image Request", full_traceback= True)
                 has_error = True
             retry_count += result.retry_count

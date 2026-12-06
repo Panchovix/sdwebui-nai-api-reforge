@@ -119,6 +119,7 @@ def get_headers(key):
     }
 
 TERMINAL_ERRORS = [400,401,403,404,-1]
+FAILING_ERRORS = [500,502,503]
 TERMINAL_ERROR_MESSAGES = ["Error decoding request:","Error verifying request:","doesn't exist"]
 
 def to_pil(image):
@@ -797,7 +798,11 @@ def NAIGenParams(prompt, neg, seed, width, height, scale, sampler, steps, noise_
         noise_schedule = "karras"        
     
     if "ddim" in sampler.lower():
-        sampler = "ddim_v3" if isV3 else "ddim"
+        if isV3:
+            sampler = "ddim_v3"
+        else:
+            print("DDIM is only supported on V3 models, switching to Euler")
+            sampler = "k_euler"
     elif sampler.lower() not in NAI_SAMPLERS: sampler = "k_euler"
     
     if "ddim" in sampler.lower() or not isV3plus: 
