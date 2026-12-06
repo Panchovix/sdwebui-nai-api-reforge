@@ -41,6 +41,12 @@ inpaint_mode_choices= [inpaint_mode_default,"Img2Img" ]
 base_dir = scripts.basedir()
 elempfx = 'txt2img'
 
+GRADIO_4 = int(gr.__version__.split('.')[0]) >= 4
+UPLOAD_ARGS = {'sources': ['upload']} if GRADIO_4 else {'source': 'upload', 'tool': 'editor'}
+
+def js_arg(code):
+    return {'js': code} if GRADIO_4 else {'_js': code}
+
 class NAIGENScriptBase(scripts.Script):
 
     def __init__(self):
@@ -162,8 +168,7 @@ class NAIGENScriptBase(scripts.Script):
                     
                     Single Line:                    
                     &emsp;2girls CHAR<<:B3:black hair>>CHAR CHAR<<:D3:blonde hair>>CHAR<br/>
-                    </details>""",
-                    dangerously_allow_html=True
+                    </details>"""
                 )
                 self.v4_only_ui.append(charmsg)
                 
@@ -171,7 +176,7 @@ class NAIGENScriptBase(scripts.Script):
                 # with gr.Row(variant="compact"):                    
             def dovibefields(idx):
                 with gr.Row(variant="compact"):
-                    reference_image = gr.Image(label=f"Reference Image {idx}", elem_id=f"reference_image_{idx}", show_label=False, source="upload", interactive=True, type="pil", tool="editor", image_mode="RGBA",min_width=164)
+                    reference_image = gr.Image(label=f"Reference Image {idx}", elem_id=f"reference_image_{idx}", show_label=False, interactive=True, type="pil", image_mode="RGBA",min_width=164, **UPLOAD_ARGS)
                     with gr.Column(min_width=64):
                         reference_information_extracted=gr.Slider(minimum=0.0, maximum=1.0, step=0.01, label=f'Info Extracted {idx}', value=1.0,min_width=64)
                         reference_strength=gr.Slider(minimum=-1.0, maximum=1.0, step=0.01, label=f'Reference Strength {idx}', value=0.6,min_width=64)
@@ -202,7 +207,7 @@ class NAIGENScriptBase(scripts.Script):
                 
             def doreffields(idx):
                 with gr.Row(variant="compact"):
-                    director_reference_image = gr.Image(label=f"Ref {idx}", elem_id=f"director_reference_image_{idx}", show_label=False, source="upload", interactive=True, type="pil", tool="editor", image_mode="RGBA",min_width=164)
+                    director_reference_image = gr.Image(label=f"Ref {idx}", elem_id=f"director_reference_image_{idx}", show_label=False, interactive=True, type="pil", image_mode="RGBA",min_width=164, **UPLOAD_ARGS)
                     with gr.Column(min_width=64):
                         director_reference_caption = gr.Dropdown(label=f'>{idx}',value=nai_api.reference_captions_v5[0],choices=[*nai_api.reference_captions_v5,""],type="value", show_label=False)
                         director_reference_strength=gr.Slider(minimum=-1.0, maximum=5.0, step=0.01, label=f'Strength {idx}', value=1.0,min_width=64)
@@ -229,7 +234,7 @@ class NAIGENScriptBase(scripts.Script):
             with gr.Accordion(label='Reference', elem_id = f"nai_cref_{elempfx}", open=False, visible = False):
                 crwarn = gr.HTML(value=f'<p>Always costs 5 tokens, Opus Free Gen Limit must be disabled to use.</p>',visible=True)
                 with gr.Row(variant="compact", elem_id = f"nai_cref1_{elempfx}"):
-                    cref_image_file = gr.Image(label=f"Source Image", elem_id=f"cref_image_{elempfx}", show_label=False, source="upload", interactive=True, type="pil", tool="editor", image_mode="RGBA")                       
+                    cref_image_file = gr.Image(label=f"Source Image", elem_id=f"cref_image_{elempfx}", show_label=False, interactive=True, type="pil", image_mode="RGBA", **UPLOAD_ARGS)                       
                     with gr.Column(variant="compact", elem_id = f"nai_cref1_{elempfx}"):
                         cref_style = gr.Checkbox(value=True, elem_id=f"cref_style_{elempfx}", label="Style Aware")    
                         cref_fidel = gr.Slider(minimum=0.0, maximum=1.0, value=1.0, elem_id=f"cref_fidel_{elempfx}", label="Fidelity")    
@@ -843,7 +848,7 @@ class NAIGENScriptBase(scripts.Script):
         create_vibe.click(fn= CreateVibe4, inputs=[model, source_image, vibe_name, *vibe_fields4[0] , *vibe_fields4[3] ], outputs=[download_dd_vibe,*vibe_fields4[0], *vibe_fields4[3]])
         
         vb_dl_js = 'function(...args){if ( args[1].toLowerCase().includes("delete") && !window.confirm("Delete Vibe Encodings From Cache? ID/Name: "+args[3]+"")) { args[3] = ""; args[1] = "Cancelled..." } return args; }'
-        download_dd_vibe.input(fn= vibe_v4_dl,_js= vb_dl_js,  inputs = [model,download_dd_vibe,source_image, vibe_name,*vibe_fields4[0],*vibe_fields4[1],*vibe_fields4[2],*vibe_fields4[3] ,*vibe_fields[0],*vibe_fields[1],*vibe_fields[2] ], outputs = [download_dd_vibe, vibe_file_dl,*vibe_fields4[0],*vibe_fields4[1],*vibe_fields4[2],*vibe_fields4[3] ])
+        download_dd_vibe.input(fn= vibe_v4_dl, **js_arg(vb_dl_js),  inputs = [model,download_dd_vibe,source_image, vibe_name,*vibe_fields4[0],*vibe_fields4[1],*vibe_fields4[2],*vibe_fields4[3] ,*vibe_fields[0],*vibe_fields[1],*vibe_fields[2] ], outputs = [download_dd_vibe, vibe_file_dl,*vibe_fields4[0],*vibe_fields4[1],*vibe_fields4[2],*vibe_fields4[3] ])
         
         vibe_file_dl.clear(fn=lambda:gr.update(visible=False) , outputs = [vibe_file_dl], show_progress=False)
         
@@ -867,8 +872,8 @@ class NAIGENScriptBase(scripts.Script):
                 normalize_level = gr.Slider(value = 0, minimum=0.0, maximum = 3.0, step = 0.01, label = "Level", min_width=64)
             with gr.Accordion(label=f'Add/Create/Download Vibes', open=False):
                 with gr.Row():                        
-                    vibe_file = gr.File(label = "Load Vibe Files",file_count='multiple', type='binary', file_types=['naiv4vibebundle','naiv4vibe','png'],min_width=64)
-                    source_image = gr.Image(label=f"Source Image", elem_id=f"vibe_src_image_{elempfx}", show_label=True, source="upload", interactive=True, type="pil", tool="editor", image_mode="RGBA",min_width=64)
+                    vibe_file = gr.File(label = "Load Vibe Files",file_count='multiple', type='binary', file_types=['.naiv4vibebundle','.naiv4vibe','.png'],min_width=64)
+                    source_image = gr.Image(label=f"Source Image", elem_id=f"vibe_src_image_{elempfx}", show_label=True, interactive=True, type="pil", image_mode="RGBA",min_width=64, **UPLOAD_ARGS)
                 with gr.Row():
                     vibe_name = gr.Textbox(label = "Name/ID",scale =100,max_lines=1,container=True, placeholder="Name/ID", show_label=False)
                     load_vibe = ToolButton(ui.paste_symbol, elem_id=f"load_vibe_{elempfx}",scale =1, tooltip="Load Existing Vibe from Name/ID or Image")
@@ -905,7 +910,7 @@ class NAIGENScriptBase(scripts.Script):
                         
                         encodebutton = gr.Button("Generate: -2 Anals", visible = False,min_width=128)
                 with gr.Column(min_width=64):
-                    preview_image = gr.Image(label=f"Preview Image {idx}", elem_id=f"preview_image_{idx}_{elempfx}", show_label=False,visible = True,  interactive=False, type="pil", tool="editor", image_mode="RGBA",scale= 1)
+                    preview_image = gr.Image(label=f"Preview Image {idx}", elem_id=f"preview_image_{idx}_{elempfx}", show_label=False,visible = True,  interactive=False, type="pil", image_mode="RGBA",scale= 1)
             self.v4_only_ui.append(encode_row)
         return group,vid,reference_information_extracted,reference_strength,venable,vname,preview_image,rename,remove,encodebutton,encoding_values
     
@@ -1007,7 +1012,7 @@ class NAIGENScriptBase(scripts.Script):
         vid.change(fn = UpdateVibe4, inputs = [model,vid, reference_information_extracted,vname,preview_image], outputs = [vid,group, vname,preview_image,reference_information_extracted,reference_strength,encodebutton,encoding_values])
         vname.input(lambda: gr.update(visible = True), outputs = [rename])
         
-        venable.change(fn=None , _js =f'function(ven){{gradioApp().getElementById("{f"{idx}_vb4_group_{elempfx}"}").style.opacity = ven ? 1.0 : 0.45;}}' , inputs=[venable], show_progress=False)
+        venable.change(fn=None, **js_arg(f'function(ven){{gradioApp().getElementById("{f"{idx}_vb4_group_{elempfx}"}").style.opacity = ven ? 1.0 : 0.45;}}'), inputs=[venable], show_progress=False)
         
         remove.click(fn=lambda:"", outputs=[vid])
         rename.click(fn=RenameVibe4, inputs = [vid, vname, model, reference_information_extracted,reference_strength], outputs=[rename])
