@@ -398,7 +398,7 @@ class NAIGENScriptBase(scripts.Script):
         v3_only_len = len(self.v3_only_ui)
         v4_only_len = len(self.v4_only_ui)
         
-        model.change (fn = lambda mod: [gr.update(visible= 'diffusion-4' in mod or 'diffusion-5' in mod or shared.opts.nai_api_use_v4_for_v3), *([gr.update(visible = '4' not in mod and '5' not in mod)]*v3_only_len), *([gr.update(visible = 'diffusion-4' in mod or 'diffusion-5' in mod )]*v4_only_len) ], inputs = [model], outputs=[vibes_v4,*self.v3_only_ui, *self.v4_only_ui] )
+        model.change (fn = lambda mod: [gr.update(visible= 'diffusion-5' not in mod and ('diffusion-4' in mod or shared.opts.nai_api_use_v4_for_v3)), *([gr.update(visible = '4' not in mod and '5' not in mod)]*v3_only_len), *([gr.update(visible = 'diffusion-4' in mod or 'diffusion-5' in mod )]*v4_only_len) ], inputs = [model], outputs=[vibes_v4,*self.v3_only_ui, *self.v4_only_ui] )
        
         
         for i in range(self.vibe_count_v4):
@@ -866,7 +866,7 @@ class NAIGENScriptBase(scripts.Script):
                 vibe_fields4[fi].append(fields[fi])
             if idx+1<self.vibe_count_v4: dovibe4(idx+1)                
 
-        with gr.Accordion(label=f'Vibe Transfer', open=True, elem_id=f"nai_vibe_v4_{elempfx}") as vibes_v4:
+        with gr.Accordion(label=f'Vibe Transfer', open=True, elem_id=f"nai_vibe_v4_{elempfx}", visible='diffusion-5' not in nai_api.nai_models[0]) as vibes_v4:
             with gr.Row():
                 normalize_reference_strength_multiple = gr.Checkbox(value=True, label=f"Normalize",min_width=64)
                 normalize_negatives = gr.Dropdown(value="Abs", label=f"Negatives", choices= ["Abs", "Zero", "Ignore"], type="index", visible = True,min_width=64)
@@ -1503,6 +1503,9 @@ class NAIGENScriptBase(scripts.Script):
                 if vibe is None:
                     self.comment(p,f"Could not find file for Vibe{i} ID: {id}")
                     en=False
+                elif self.isV5 and en:
+                    self.comment(p,f"Skipping Vibe{i}: NovelAI has no Vibe Transfer for V5 models, use Precise Reference instead")
+                    en = False
                 elif not self.isV4 and en:
                     if not vibe.get('image', None):
                         self.comment(p,f"Skipping Encoding Only Vibe{i}, no image for for v3")
