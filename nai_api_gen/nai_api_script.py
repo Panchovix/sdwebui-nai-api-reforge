@@ -260,7 +260,7 @@ class NAIGENScriptBase(scripts.Script):
                         reclrLvlLoOut=gr.Slider(minimum=0, maximum=255, step=1, label='Out:Black', value=0,min_width=64)
                         reclrLvlHiOut=gr.Slider(minimum=0, maximum=255, step=1, label='Out:White', value=255,min_width=64)
                         reclrLvlAlpha=gr.Slider(minimum=0, maximum=1, step=0.01, label='Alpha', value=1.0,min_width=64)
-                bgwarn = gr.HTML(value=f'<p>Disable Opus Free Gen Limit to use bg-removal or upscale (4x, ignores size and mask). Both can cost Anlas.</p>',visible=False)
+                bgwarn = gr.HTML(value=f'<p>Disable Opus Free Gen Limit to use bg-removal or upscale (ignores size and mask, NovelAI picks the scale). Both can cost Anlas.</p>',visible=False)
                 augwarn = gr.HTML(value=f'<p>Prompt must not exceed 75 tokens or else generation will fail with a 500 Error.</p>',visible=False)
             def augchange(m,cl):
                 isdfp = m in ['emotion','colorize','recolorize']
