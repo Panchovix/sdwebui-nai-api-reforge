@@ -1321,7 +1321,7 @@ class NAIGENScriptBase(scripts.Script):
         isimg2img=self.isimg2img
         do_local_img2img=self.do_local_img2img
 
-        if do_local_img2img== 1 or do_local_img2img == 2: restore_local(p)
+        if do_local_img2img== 1 or do_local_img2img == 2: self.restore_local(p)
         
         if isimg2img and do_local_img2img == 0 and p.denoising_strength == 0:
             for i in range(len(p.init_images)):
@@ -1381,6 +1381,7 @@ class NAIGENScriptBase(scripts.Script):
                 else: 
                     adjust_mask = getattr(p,f'{PREFIX}_'+ 'adjust_mask',0)                    
                     blur_outside_mask = getattr(p,f'{PREFIX}_'+ 'blur_outside_mask',False)
+                    expand = max(int(adjust_mask), 0)
                     if p.inpaint_full_res:
                         crop = masking.expand_crop_region(masking.get_crop_region(np.array(mask), p.inpaint_full_res_padding + p.mask_blur*2+expand*2), p.width, p.height, mask.width, mask.height)
                         mask = images.resize_image(2, mask.crop(crop), p.width, p.height)
@@ -1397,7 +1398,7 @@ class NAIGENScriptBase(scripts.Script):
                         overlay_mask = maskblur(mask, p.mask_blur) if not blur_outside_mask else blur_out(mask, p.mask_blur)
                     else: overlay_mask = mask
                     
-                    if self.isv4 and self.inpaint_mode != 1:
+                    if self.isV4 and self.inpaint_mode != 1:
                         mask = mask.resize((mask.width//8, mask.height//8),Image.Resampling.NEAREST)
                         mask = mask.resize((mask.width*8, mask.height*8),Image.Resampling.NEAREST)
                         mask = clip(mask, 128)
@@ -1434,7 +1435,7 @@ class NAIGENScriptBase(scripts.Script):
             for i in range(len(self.init_images)):
                 g = nai_api.GrayLevels(self.init_images[i],reclrLvlLo,reclrLvlHi,reclrLvlMid,reclrLvlLoOut,reclrLvlHiOut)
                 if reclrLvlAlpha < 1:
-                    g = Image.blend(self.init_images[i],b.convert("RGB"),reclrLvlAlpha)
+                    g = Image.blend(self.init_images[i].convert("RGB"),g.convert("RGB"),reclrLvlAlpha)
                 self.init_images[i] = g
         
         # TODO: Skip this when augment is enabled.

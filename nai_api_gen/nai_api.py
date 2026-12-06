@@ -795,7 +795,8 @@ def NAIGenParams(prompt, neg, seed, width, height, scale, sampler, steps, noise_
     
     isV5 = model == NAIv5cp or model == NAIv5 or model == NAIv5m
     isV4 = model == NAIv4cp or model == NAIv4f or model == NAIv45cp or model == NAIv45 or isV5
-    isV3plus = model == NAIv3 or model == NAIv3f or isV4
+    isV3 = model == NAIv3 or model == NAIv3f
+    isV3plus = isV3 or isV4
     
     if isV4 and text_tag is None and nai_text_tag in prompt:
         prompt, text_tag = prompt.split(' Text:',1)
